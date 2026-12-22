@@ -4,7 +4,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
+import androidx.navigation.navArgument
+import com.dhlee.mindpath.data.GuideContent
+import com.dhlee.mindpath.ui.screens.GuideIntroScreen
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.dhlee.mindpath.ui.components.EyeBlinkTransition
@@ -71,19 +75,54 @@ private fun MainNavHost(timerViewModel: TimerViewModel) {
                 onStart = {
                     navController.navigate("transition")
                 },
+                onGuideStart = { day ->
+                    // 그날 정해진 시간으로 타이머를 맞춰 두고 안내 화면으로
+                    timerViewModel.prepareGuide(day, GuideContent.day(day).minutes)
+                    navController.navigate("guide/$day")
+                },
                 timerViewModel = timerViewModel // MainScreen에 timerViewModel 전달
             )
         }
 
-        composable("transition") {
+        // 7일 가이드 안내 화면 (바텀바 없는 전체 화면)
+        composable(
+            route = "guide/{day}",
+            arguments = listOf(navArgument("day") { type = NavType.IntType })
+        ) { entry ->
+            val day = entry.arguments?.getInt("day") ?: 1
+            GuideIntroScreen(
+                day = day,
+                onFinish = {
+                    // 천천히 눈이 감기는 전환 -> 세션. 안내 화면은 백스택에서 빼서
+                    // 세션을 마치고 돌아오면 바로 명상 탭으로 가게 함
+                    navController.navigate("transition?slow=true") {
+                        popUpTo("guide/{day}") { inclusive = true }
+                    }
+                },
+                onClose = {
+                    timerViewModel.clearGuide() // 원래 고른 시간으로 되돌림
+                    navController.popBackStack()
+                }
+            )
+        }
+
+        composable(
+            route = "transition?slow={slow}",
+            arguments = listOf(navArgument("slow") {
+                type = NavType.BoolType
+                defaultValue = false // 다이얼 시작은 navigate("transition") 그대로 -> 기존 속도
+            })
+        ) { entry ->
+            val slow = entry.arguments?.getBoolean("slow") ?: false
             EyeBlinkTransition (
                 onComplete = {
                     navController.navigate("ripple") {
-                        popUpTo("transition") {
+                        popUpTo("transition?slow={slow}") {
                             inclusive = true // 'transition' 목적지 자체도 제거합니다.
                         }
                     }
-                }
+                },
+                closeDurationMillis = if (slow) 1700 else 800
             )
         }
 

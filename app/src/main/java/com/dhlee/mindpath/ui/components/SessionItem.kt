@@ -85,7 +85,7 @@ fun SessionItem(
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    SessionModeTag(isFreeMode = session.isFreeMode)
+                    SessionModeTag(isFreeMode = session.isFreeMode, guideDay = session.guideDay)
                 }
                 Icon(
                     imageVector = Icons.Default.KeyboardArrowDown,
@@ -106,14 +106,22 @@ fun SessionItem(
     }
 }
 
-// 세션 제목 옆에 붙는 "시간 모드 / 자유 모드" 작은 태그
-// 시간 모드: Indigo 500 / 자유 모드: Orange 600 — 둘 다 같은 색의 연한 배경 위에 진한 글자
+// 세션 제목 옆에 붙는 "시간 모드 / 자유 모드 / 가이드 Day N" 작은 태그
+// 시간 모드: Indigo 500 / 자유 모드: Orange 600 / 가이드: Teal 600 — 같은 색의 연한 배경 위에 진한 글자
 @Composable
-private fun SessionModeTag(isFreeMode: Boolean) {
-    val tagColor = if (isFreeMode) Color(0xFFEA580C) else Color(0xFF6366F1)
+private fun SessionModeTag(isFreeMode: Boolean, guideDay: Int? = null) {
+    val tagColor = when {
+        guideDay != null -> Color(0xFF0D9488)
+        isFreeMode -> Color(0xFFEA580C)
+        else -> Color(0xFF6366F1)
+    }
 
     Text(
-        text = if (isFreeMode) "자유 모드" else "시간 모드",
+        text = when {
+            guideDay != null -> "가이드 Day $guideDay"
+            isFreeMode -> "자유 모드"
+            else -> "시간 모드"
+        },
         color = tagColor,
         fontSize = 11.sp,
         fontWeight = FontWeight.Medium,

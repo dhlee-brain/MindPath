@@ -24,6 +24,7 @@ class SettingsRepository(private val context: Context) {
         val TOTAL_TIME_KEY = intPreferencesKey("total_time")             // 타이머 설정 시간
         val IS_ONBOARDING_COMPLETED_KEY = booleanPreferencesKey("onboarding_completed") // 온보딩 최초 완료 여부
         val IS_FREE_MODE_KEY = booleanPreferencesKey("is_free_mode")             // 마지막에 선택한 세션 모드 (시간/자유)
+        val GUIDE_COMPLETED_DAY_KEY = intPreferencesKey("guide_completed_day")   // 7일 가이드에서 마친 마지막 날 (0: 시작 전)
     }
 
     // ==========================================
@@ -55,6 +56,14 @@ class SettingsRepository(private val context: Context) {
     val isFreeModeFlow: Flow<Boolean> = context.dataStore.data
         .map { preferences ->
             preferences[IS_FREE_MODE_KEY] ?: false
+        }
+
+
+    // 5. 7일 가이드에서 마친 마지막 날 (기본값: 0 - 아직 시작 전, 7이면 모두 완료)
+    //    다음에 할 날 = 이 값 + 1 (마치는 즉시 다음 날이 열림)
+    val guideCompletedDayFlow: Flow<Int> = context.dataStore.data
+        .map { preferences ->
+            preferences[GUIDE_COMPLETED_DAY_KEY] ?: 0
         }
 
 
@@ -95,6 +104,21 @@ class SettingsRepository(private val context: Context) {
     suspend fun saveFreeMode(isFreeMode: Boolean) {
         context.dataStore.edit { preferences ->
             preferences[IS_FREE_MODE_KEY] = isFreeMode
+        }
+    }
+
+    // 6. 가이드 하루를 마침 (이미 마친 날을 다시 해도 진행도가 뒤로 가지 않게 큰 값만 저장)
+    suspend fun completeGuideDay(day: Int) {
+        context.dataStore.edit { preferences ->
+            val current = preferences[GUIDE_COMPLETED_DAY_KEY] ?: 0
+            preferences[GUIDE_COMPLETED_DAY_KEY] = maxOf(current, day)
+        }
+    }
+
+    // 7. 가이드를 처음부터 다시 (설정 화면)
+    suspend fun resetGuide() {
+        context.dataStore.edit { preferences ->
+            preferences[GUIDE_COMPLETED_DAY_KEY] = 0
         }
     }
 }

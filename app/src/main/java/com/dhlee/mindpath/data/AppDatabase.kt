@@ -7,7 +7,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [MeditationSessionEntity::class, TouchRecordEntity::class], version = 2)
+@Database(entities = [MeditationSessionEntity::class, TouchRecordEntity::class], version = 3)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun meditationDao(): MeditationDao
 
@@ -18,6 +18,16 @@ abstract class AppDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(
                     "ALTER TABLE meditation_sessions ADD COLUMN isFreeMode INTEGER NOT NULL DEFAULT 0"
+                )
+            }
+        }
+
+        // v2 -> v3 (7일 가이드): 세션이 가이드 몇 일차였는지 기록하는 컬럼 추가
+        // 기존 기록은 모두 일반 세션이므로 NULL로 둠 (Entity의 Int? = null, defaultValue 없음과 일치)
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE meditation_sessions ADD COLUMN guideDay INTEGER"
                 )
             }
         }
@@ -33,7 +43,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "mindpath-database"
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
                 INSTANCE = instance
                 instance

@@ -22,6 +22,7 @@ import com.dhlee.mindpath.viewmodel.TimerViewModel
 fun MainScreen(
     onHelpClick: () -> Unit,
     onStart: () -> Unit,
+    onGuideStart: (day: Int) -> Unit,
     timerViewModel: TimerViewModel // timerViewModel 인자 추가
 ) {
     // 현재 어떤 탭이 선택되었는지 기억 (기본값: 명상)
@@ -59,6 +60,7 @@ fun MainScreen(
                     modifier = Modifier.fillMaxSize(),
                     onHelpClick = onHelpClick, // 도움말 클릭 이벤트를 위로 전달
                     onStart = onStart,
+                    onGuideStart = onGuideStart,
                     timerViewModel = timerViewModel // DialStartScreen에 timerViewModel 전달
                 )
                 "record" -> RecordScreen(

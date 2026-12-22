@@ -1,5 +1,6 @@
 package com.dhlee.mindpath.ui.screens
 
+import com.dhlee.mindpath.ui.components.GuideCard
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -69,6 +70,7 @@ fun DialStartScreen(
     modifier: Modifier = Modifier,
     onHelpClick: () -> Unit,
     onStart: () -> Unit,
+    onGuideStart: (day: Int) -> Unit,
     timerViewModel: TimerViewModel = viewModel(),
     settingsViewModel: SettingsViewModel = viewModel()
 ) {
@@ -76,6 +78,8 @@ fun DialStartScreen(
     val totalTime by timerViewModel.totalTime.collectAsState()
     val sessionMode by timerViewModel.sessionMode.collectAsState()
     var openDialog by remember { mutableStateOf(false) }
+    // 7일 가이드에서 마친 마지막 날 (null: 아직 못 읽음 -> 카드를 그리지 않아 깜빡임 방지)
+    val guideCompletedDay by settingsViewModel.guideCompletedDay.collectAsState()
 
 
     // 1. Box를 최상위 레이아웃으로 사용하여 겹치기 및 절대 위치 지정 허용
@@ -134,6 +138,15 @@ fun DialStartScreen(
                     tint = Color.Black // 실제 색은 위 그라데이션이 덮어씀 (불투명하기만 하면 됨)
                 )
             }
+        }
+
+        // 2-3. 7일 가이드 카드 (7일을 다 마치면 GuideCard가 스스로 숨음)
+        guideCompletedDay?.let { completed ->
+            GuideCard(
+                completedDay = completed,
+                onStart = onGuideStart,
+                modifier = Modifier.padding(top = 4.dp)
+            )
         }
 
         // 3. 기존 중앙 정렬 콘텐츠 (Box 안에서 전체 크기를 가지며 스스로 중앙 정렬됨)

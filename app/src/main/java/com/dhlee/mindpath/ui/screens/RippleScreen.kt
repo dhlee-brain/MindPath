@@ -1,6 +1,8 @@
 package com.dhlee.mindpath.ui.screens
 
 import com.dhlee.mindpath.R
+import com.dhlee.mindpath.data.GuideContent
+import com.dhlee.mindpath.ui.theme.NanumHandwriting
 import android.graphics.RenderEffect
 import android.graphics.RuntimeShader
 import android.media.MediaPlayer
@@ -73,7 +75,16 @@ fun RippleScreen(
     val timeLeft by timerViewModel.timeLeft.collectAsState()
     // StateFlow의 변화를 지속적으로 관찰함
     val totalTime by timerViewModel.totalTime.collectAsState()
-    val sessionMode by timerViewModel.sessionMode.collectAsState()
+    val selectedMode by timerViewModel.sessionMode.collectAsState()
+
+    // 7일 가이드 세션이면 그날 정보 (일반 세션이면 null)
+    val guideDay by timerViewModel.guideDay.collectAsState()
+    val guide = guideDay?.let { GuideContent.day(it) }
+    // 가이드는 항상 정해진 시간만큼 진행 (마지막에 고른 모드가 자유 모드여도)
+    val sessionMode = if (guide != null) SessionMode.TIMED else selectedMode
+    // Day 1처럼 터치를 기록하지 않는 날
+    val touchEnabled = guide?.touchEnabled ?: true
+    val reflectionPrompt = guide?.reflectionPrompt ?: GuideContent.DEFAULT_REFLECTION_PROMPT
 
     val touchCount by meditationViewModel.currentTouchCount.collectAsState()
 
@@ -96,10 +107,11 @@ fun RippleScreen(
         onDispose { view.keepScreenOn = false }
     }
 
-    // 2) 종료 소리(싱잉볼) 리소스 해제
+    // 2) 종료 소리(싱잉볼) 리소스 해제 + 가이드 세션이었다면 원래 고른 시간으로 되돌림
     DisposableEffect(Unit) {
         onDispose {
             bowlPlayer?.release()
+            timerViewModel.clearGuide()
         }
     }
 
@@ -142,13 +154,16 @@ fun RippleScreen(
         FinishMeditationDialog(
             feeling = feelingDraft,
             onFeelingChange = { feelingDraft = it },
+            prompt = reflectionPrompt,
             onFinish = {
                 showExitDialog = false
                 val feeling = feelingDraft.takeIf { it.isNotBlank() } // 비워두고 마치면 소감 없음으로 저장
                 if (sessionMode == SessionMode.TIMED) {
                     timerViewModel.stopTimer() // 타이머 중지
                     // 정한 시간을 다 채우지 않았으므로 isCompleted = false (중도 종료)
-                    meditationViewModel.finishMeditation(feeling, false, totalTime - timeLeft)
+                    meditationViewModel.finishMeditation(
+                        feeling, false, totalTime - timeLeft, guideDay = guideDay
+                    )
                 } else {
                     // 자유 모드는 원래 끝나는 시간이 없으니 직접 마치는 것이 정상 완료
                     // completedDurationSeconds를 null로 넘기면 '지금 이 순간'을 종료 시각으로 써서
@@ -170,6 +185,9 @@ fun RippleScreen(
             showExitDialog = false
             showFeelingDialog = true
 
+            // 7일 가이드: 정한 시간을 끝까지 채웠을 때만 그날을 마친 것으로 기록 (바로 다음 날이 열림)
+            guideDay?.let { settingsViewModel.completeGuideDay(it) }
+
             // 설정 화면의 종료 알림 방식 (끝나는 순간의 저장값을 직접 읽음)
             val endAlert = settingsViewModel.currentEndAlert()
             // 앱이 백그라운드 상태(예: 통화 중)라면 소리를 내지 않음
@@ -187,17 +205,18 @@ fun RippleScreen(
         FeelingInputDialog(
             onConfirm = { inputFeeling ->
                 showFeelingDialog = false
-                meditationViewModel.finishMeditation(inputFeeling, true, totalTime) // 입력한 소감으로 DB 저장
+                meditationViewModel.finishMeditation(inputFeeling, true, totalTime, guideDay = guideDay) // 입력한 소감으로 DB 저장
                 onNavigateBack() // 메인으로 돌아가기
             },
             onDismiss = {
                 // 소감을 안 적고 닫은 경우: 완료 처리는 하되 feelingRecord는 비워둠
                 showFeelingDialog = false
-                meditationViewModel.finishMeditation(null, true, totalTime)
+                meditationViewModel.finishMeditation(null, true, totalTime, guideDay = guideDay)
                 onNavigateBack()
             },
             enabled = true,
             initialFeeling = feelingDraft, // 마치기 창에 쓰던 내용 이어받기
+            prompt = reflectionPrompt,
         )
     }
 
@@ -238,9 +257,11 @@ fun RippleScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .pointerInput(Unit) {
+            .pointerInput(touchEnabled) {
                 detectTapGestures(
                     onTap = { offset ->
+                        // 터치를 기록하지 않는 날(Day 1)은 물결/진동/기록 모두 없음
+                        if (!touchEnabled) return@detectTapGestures
                         // 1. 진동 발생 (짧고 가벼운 터치감)
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         // 2. 터치 기록 추가
@@ -285,18 +306,34 @@ fun RippleScreen(
                 .offset(y = (-60).dp), // 중앙 기준에서 위로 60dp 끌어올림
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(
-                text = "알아차림 횟수",
-                color = Color.White.copy(alpha = 0.7f),
-                fontSize = 20.sp
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = "$touchCount", // 뷰모델에서 가져온 실시간 횟수
-                color = Color.White.copy(alpha = 0.9f),
-                fontSize = 66.sp, // 숫자는 크고 얇게 표현해 명상적인 분위기 연출
-                fontWeight = FontWeight.Light
-            )
+            if (touchEnabled) {
+                Text(
+                    text = "알아차림 횟수",
+                    color = Color.White.copy(alpha = 0.7f),
+                    fontSize = 20.sp
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "$touchCount", // 뷰모델에서 가져온 실시간 횟수
+                    color = Color.White.copy(alpha = 0.9f),
+                    fontSize = 66.sp, // 숫자는 크고 얇게 표현해 명상적인 분위기 연출
+                    fontWeight = FontWeight.Light
+                )
+            } else {
+                // 터치 없는 날: 숫자 대신 호흡 안내
+                Text(
+                    text = "숨을 느껴 보세요",
+                    color = Color.White.copy(alpha = 0.9f),
+                    fontFamily = NanumHandwriting,
+                    fontSize = 34.sp
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "오늘은 터치가 기록되지 않아요",
+                    color = Color.White.copy(alpha = 0.7f),
+                    fontSize = 14.sp
+                )
+            }
         }
 
         // 3. 셰이더 영향을 받지 않는 깨끗한 텍스트 UI
@@ -307,7 +344,11 @@ fun RippleScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                text = if (sessionMode == SessionMode.TIMED) "시간 모드" else "자유 모드",
+                text = when {
+                    guide != null -> "7일 가이드 · Day ${guide.day}"
+                    sessionMode == SessionMode.TIMED -> "시간 모드"
+                    else -> "자유 모드"
+                },
                 color = Color(0xFFE0F7FA),
                 fontSize = 14.sp,
                 lineHeight = 14.sp
@@ -354,7 +395,7 @@ fun RippleScreen(
             Spacer(modifier = Modifier.height(10.dp))
 
             Text( // 나중에 노트에 적힌 문구로 바꾸기.
-                text = "생각에 빠졌음을 알아차렸을 때\n화면을 터치하여 돌아와 보세요",
+                text = guide?.sessionHint ?: "생각에 빠졌음을 알아차렸을 때\n화면을 터치하여 돌아와 보세요",
                 color = Color(0xFFE0F7FA),
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Normal,
