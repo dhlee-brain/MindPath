@@ -32,6 +32,11 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
     private val _timeLeft = MutableStateFlow(60)
     val timeLeft: StateFlow<Int> = _timeLeft.asStateFlow()
 
+    // 타이머가 끝나는 시각 (System.currentTimeMillis 기준, 타이머가 안 돌면 null)
+    // 진행 바가 이 값으로 남은 비율을 계산 -> 백그라운드에 다녀와도 숫자와 바가 같은 시계를 봄
+    private val _timerEndAtMillis = MutableStateFlow<Long?>(null)
+    val timerEndAtMillis: StateFlow<Long?> = _timerEndAtMillis.asStateFlow()
+
     // 세션 모드 (시간 모드 / 자유 모드)
     private val _sessionMode = MutableStateFlow(SessionMode.TIMED)
     val sessionMode: StateFlow<SessionMode> = _sessionMode.asStateFlow()
@@ -77,6 +82,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
         _isTimerRunning.value = true
         val startTime = System.currentTimeMillis()
         val totalTicks = _totalTime.value
+        _timerEndAtMillis.value = startTime + totalTicks * 1000L
 
         // 타이머 시작 시 남은 시간을 전체 시간으로 초기화
         _timeLeft.value = _totalTime.value
@@ -93,12 +99,14 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
                 _timeLeft.value = tick - 1
             }
             _isTimerRunning.value = false
+            _timerEndAtMillis.value = null // 다음 세션에 지난 종료 시각이 남지 않도록
             _timerFinishEvent.send(Unit)
         }
     }
 
     fun stopTimer() {
         timerJob?.cancel()
+        _timerEndAtMillis.value = null
         _isTimerRunning.value = false
     }
 
