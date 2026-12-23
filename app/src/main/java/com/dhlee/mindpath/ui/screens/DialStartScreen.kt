@@ -4,6 +4,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.BoxWithConstraints
 import com.dhlee.mindpath.ui.components.GuideCard
+import com.dhlee.mindpath.ui.components.GuideDayListSheet
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -83,6 +84,8 @@ fun DialStartScreen(
     var openDialog by remember { mutableStateOf(false) }
     // 7일 가이드에서 마친 마지막 날 (null: 아직 못 읽음 -> 카드를 그리지 않아 깜빡임 방지)
     val guideCompletedDay by settingsViewModel.guideCompletedDay.collectAsState()
+    // 7일 가이드 목록 시트 (복습용) 표시 여부
+    var showGuideList by remember { mutableStateOf(false) }
 
 
     // 1. 바텀 내비게이션을 뺀 화면 전체를 스크롤 가능하게 (작은 기기 / 큰 글꼴에서 아래쪽이 잘리지 않도록)
@@ -153,13 +156,22 @@ fun DialStartScreen(
             }
         }
 
-        // 2-3. 7일 가이드 카드 (7일을 다 마치면 GuideCard가 스스로 숨음)
+        // 2-3. 7일 가이드 카드 (진행 중: 다음 날 바로 시작 + 전체 보기 / 7일 완료: 목록 열기)
         guideCompletedDay?.let { completed ->
             GuideCard(
                 completedDay = completed,
                 onStart = onGuideStart,
+                onShowAll = { showGuideList = true },
                 modifier = Modifier.padding(top = 4.dp)
             )
+
+            if (showGuideList) {
+                GuideDayListSheet(
+                    completedDay = completed,
+                    onStartDay = onGuideStart,
+                    onDismiss = { showGuideList = false }
+                )
+            }
         }
 
         // 남는 공간 위쪽 절반. 화면이 넉넉하면 다이얼 묶음을 상단 바/카드 아래 남은 공간의 가운데로 보내고,
