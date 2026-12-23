@@ -1,5 +1,7 @@
 package com.dhlee.mindpath.ui.screens
 
+import androidx.compose.runtime.withFrameMillis
+import androidx.compose.runtime.mutableFloatStateOf
 import com.dhlee.mindpath.R
 import com.dhlee.mindpath.data.GuideContent
 import com.dhlee.mindpath.ui.theme.NanumHandwriting
@@ -220,23 +222,23 @@ fun RippleScreen(
         )
     }
 
-    // 타이머 바 전용 독립 애니메이션 상태 (초기값 1.0 = 100%)
-    val progressAnim = remember { Animatable(1f) }
+    // 3. 타이머 바 진행률 (1.0 = 100%)
+    // Compose 애니메이션(animateTo)은 화면이 그려질 때만 흘러서, 앱이 백그라운드에 있는 동안 멈춤
+    // -> 돌아오면 바가 그만큼 뒤처져 숫자와 어긋났음
+    // 그래서 매 프레임 "끝나는 시각 - 지금"으로 직접 계산: 숫자 타이머와 같은 시계를 보므로
+    //    백그라운드에 다녀와도 돌아오는 순간 바로 맞는 위치로 이어짐
+    // 자유 모드는 깎아낼 '전체 시간'이 없으므로 timerEndAtMillis가 null -> 100%로 그대로 둠
+    val timerEndAtMillis by timerViewModel.timerEndAtMillis.collectAsState()
+    var barProgress by remember { mutableFloatStateOf(1f) }
 
-    // 3. 타이머 On/Off 신호에 맞춰 한 번의 롱테이크 애니메이션 실행
-    // 자유 모드는 깎아낼 '전체 시간'이라는 개념이 없으므로, 100%로 채운 채 그대로 둠
-    LaunchedEffect(Unit) {
-        // 타이머 켜짐: 시작 전에 100%로 꽉 채운 후
-        progressAnim.snapTo(1f)
-        if (sessionMode == SessionMode.TIMED) {
-            // 전체 설정 시간(ms) 동안 0%를 향해 한 번에 스무스하게 깎아내림!
-            progressAnim.animateTo(
-                targetValue = 0f,
-                animationSpec = tween(
-                    durationMillis = totalTime * 1000, // ex: 2초면 2000ms 동안 쭉 줄어듦
-                    easing = LinearEasing
-                )
-            )
+    LaunchedEffect(timerEndAtMillis) {
+        val endAt = timerEndAtMillis ?: return@LaunchedEffect
+        val totalMillis = totalTime * 1000L
+        while (true) {
+            withFrameMillis { } // 다음 프레임까지 대기 (백그라운드에선 여기서 멈췄다가 돌아오면 재개)
+            val remaining = (endAt - System.currentTimeMillis()).coerceAtLeast(0L)
+            barProgress = remaining.toFloat() / totalMillis
+            if (remaining == 0L) break
         }
     }
 
@@ -385,9 +387,9 @@ fun RippleScreen(
                 Spacer(modifier = Modifier.height(4.dp)) // 텍스트와 선 사이의 미세한 간격
 
                 // 3. 타이머 바 (부모의 80% 너비를 100% 꽉 채움)
-                // 자유 모드에선 progressAnim이 깎이지 않고 1f(=100%)로 고정된 채 유지됨
+                // 자유 모드에선 barProgress가 깎이지 않고 1f(=100%)로 고정된 채 유지됨
                 MeditationTimerBar(
-                    progress = progressAnim.value,
+                    progress = barProgress,
                     modifier = Modifier.fillMaxWidth() // 내부에 있던 0.8f 제약은 빼고 꽉 채우기만 합니다.
                 )
             }
