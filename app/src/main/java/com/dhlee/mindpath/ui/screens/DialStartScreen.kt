@@ -1,5 +1,10 @@
 package com.dhlee.mindpath.ui.screens
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.BoxWithConstraints
+import com.dhlee.mindpath.ui.components.GuideCard
+import com.dhlee.mindpath.ui.components.GuideDayListSheet
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -69,6 +74,7 @@ fun DialStartScreen(
     modifier: Modifier = Modifier,
     onHelpClick: () -> Unit,
     onStart: () -> Unit,
+    onGuideStart: (day: Int) -> Unit,
     timerViewModel: TimerViewModel = viewModel(),
     settingsViewModel: SettingsViewModel = viewModel()
 ) {
@@ -76,10 +82,24 @@ fun DialStartScreen(
     val totalTime by timerViewModel.totalTime.collectAsState()
     val sessionMode by timerViewModel.sessionMode.collectAsState()
     var openDialog by remember { mutableStateOf(false) }
+    // 7일 가이드에서 마친 마지막 날 (null: 아직 못 읽음 -> 카드를 그리지 않아 깜빡임 방지)
+    val guideCompletedDay by settingsViewModel.guideCompletedDay.collectAsState()
+    // 7일 가이드 목록 시트 (복습용) 표시 여부
+    var showGuideList by remember { mutableStateOf(false) }
 
 
-    // 1. Box를 최상위 레이아웃으로 사용하여 겹치기 및 절대 위치 지정 허용
-    Column(modifier = modifier.fillMaxSize()) {
+    // 1. 바텀 내비게이션을 뺀 화면 전체를 스크롤 가능하게 (작은 기기 / 큰 글꼴에서 아래쪽이 잘리지 않도록)
+    //    verticalScroll 안쪽은 세로 제약이 무한대라 화면 높이를 알 수 없음
+    //    -> BoxWithConstraints로 스크롤 바깥에서 실제 높이(maxHeight)를 먼저 읽어 둠
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            // 반드시 verticalScroll 뒤에: 최소 화면 높이만큼은 차지해야 아래 weight Spacer들이
+            // 남는 공간을 나눠 가질 수 있음 (없으면 내용이 위로 쏠림)
+            .heightIn(min = maxHeight)
+    ) {
 
         // 2. 상단 바 영역 (왼쪽: 로고 + 앱 이름 / 오른쪽: 도움말)
         Row(
@@ -136,11 +156,32 @@ fun DialStartScreen(
             }
         }
 
-        // 3. 기존 중앙 정렬 콘텐츠 (Box 안에서 전체 크기를 가지며 스스로 중앙 정렬됨)
+        // 2-3. 7일 가이드 카드 (진행 중: 다음 날 바로 시작 + 전체 보기 / 7일 완료: 목록 열기)
+        guideCompletedDay?.let { completed ->
+            GuideCard(
+                completedDay = completed,
+                onStart = onGuideStart,
+                onShowAll = { showGuideList = true },
+                modifier = Modifier.padding(top = 4.dp)
+            )
+
+            if (showGuideList) {
+                GuideDayListSheet(
+                    completedDay = completed,
+                    onStartDay = onGuideStart,
+                    onDismiss = { showGuideList = false }
+                )
+            }
+        }
+
+        // 남는 공간 위쪽 절반. 화면이 넉넉하면 다이얼 묶음을 상단 바/카드 아래 남은 공간의 가운데로 보내고,
+        // 화면이 모자라면 0dp가 되어 모든 요소가 빈틈없이 이어진 채 전체 스크롤됨
+        Spacer(modifier = Modifier.weight(1f))
+
+        // 3. 다이얼 묶음 (토글 / 타이머 / 다이얼 / 프리셋)
         Column(
-            modifier = Modifier.fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
 
             Spacer(modifier = Modifier.height(3.dp)) // 토글을 살짝 아래로
@@ -317,6 +358,10 @@ fun DialStartScreen(
                 }
             }
         }
+
+        // 남는 공간 아래쪽 절반 (위쪽 Spacer와 같은 비율 -> 다이얼 묶음이 남은 공간의 가운데)
+        Spacer(modifier = Modifier.weight(1f))
+    }
     }
 }
 

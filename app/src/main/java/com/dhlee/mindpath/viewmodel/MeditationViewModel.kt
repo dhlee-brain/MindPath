@@ -75,7 +75,8 @@ class MeditationViewModel(private val repository: MeditationRepository) : ViewMo
         feelingRecord: String?,
         isCompleted: Boolean,
         completedDurationSeconds: Int? = null,
-        isFreeMode: Boolean = false
+        isFreeMode: Boolean = false,
+        guideDay: Int? = null
     ) {
         val endTime = if (completedDurationSeconds != null) {
             startTime + (completedDurationSeconds * 1000L)
@@ -88,7 +89,8 @@ class MeditationViewModel(private val repository: MeditationRepository) : ViewMo
                 endTime = endTime,
                 feelingRecord = feelingRecord,
                 isCompleted = isCompleted,
-                isFreeMode = isFreeMode
+                isFreeMode = isFreeMode,
+                guideDay = guideDay
             )
             val sessionId = repository.insertMeditationSession(session)
             val records = currentTouchRecords.map { time ->

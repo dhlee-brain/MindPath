@@ -36,14 +36,22 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
     private val _sessionMode = MutableStateFlow(SessionMode.TIMED)
     val sessionMode: StateFlow<SessionMode> = _sessionMode.asStateFlow()
 
+    // 7일 가이드로 진행 중인 날 (null이면 일반 세션)
+    private val _guideDay = MutableStateFlow<Int?>(null)
+    val guideDay: StateFlow<Int?> = _guideDay.asStateFlow()
+
+    // 사용자가 마지막으로 고른 시간. 가이드가 끝나면 이 값으로 되돌림
+    private var savedTotalTime = 60
+
     private var timerJob: Job? = null
 
     init {
         // 🌟 3. 뷰모델이 생성될 때(앱 켤 때) DataStore에서 마지막으로 설정한 시간을 불러옴
         viewModelScope.launch {
             settingsRepository.totalTimeFlow.collect { savedTime ->
-                // 타이머가 작동 중이 아닐 때만 값을 갱신 (명상 중에 값이 바뀌는 오류 방지)
-                if (!_isTimerRunning.value) {
+                savedTotalTime = savedTime
+                // 타이머가 작동 중이 아니고 가이드 진행 중도 아닐 때만 값을 갱신 (명상 중에 값이 바뀌는 오류 방지)
+                if (!_isTimerRunning.value && _guideDay.value == null) {
                     _totalTime.value = savedTime
                     _timeLeft.value = savedTime
                 }
@@ -92,6 +100,26 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
     fun stopTimer() {
         timerJob?.cancel()
         _isTimerRunning.value = false
+    }
+
+    /**
+     * 가이드 세션 준비: 그날 정해진 시간으로 타이머를 맞춤.
+     * DataStore에는 저장하지 않음 -> 사용자가 고른 시간/모드는 그대로 남음
+     */
+    fun prepareGuide(day: Int, minutes: Int) {
+        _guideDay.value = day
+        _totalTime.value = minutes * 60
+        _timeLeft.value = minutes * 60
+    }
+
+    /** 가이드 세션이 끝나거나 취소되면 원래 사용자가 고른 시간으로 되돌림 */
+    fun clearGuide() {
+        if (_guideDay.value == null) return
+        _guideDay.value = null
+        if (!_isTimerRunning.value) {
+            _totalTime.value = savedTotalTime
+            _timeLeft.value = savedTotalTime
+        }
     }
 
     fun setTime(seconds: Int) {

@@ -1,6 +1,11 @@
 package com.dhlee.mindpath.ui.screens
 
 import android.media.MediaPlayer
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.dhlee.mindpath.data.GuideContent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -52,6 +57,8 @@ fun SettingsScreen(
     settingsViewModel: SettingsViewModel = viewModel()
 ) {
     val endAlert by settingsViewModel.endAlert.collectAsState()
+    val guideCompletedDay by settingsViewModel.guideCompletedDay.collectAsState()
+    var showGuideResetDialog by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
     // 소리 포함 항목을 고를 때 들려줄 싱잉볼 미리듣기 플레이어 (화면에 하나만 두고 재사용)
@@ -109,12 +116,26 @@ fun SettingsScreen(
             }
         }
 
-        // 2. 도움말 (명상 화면 우측 상단 도움말과 같은 온보딩 화면으로 이동)
+        // 2. 7일 가이드 (진행 상황 + 처음부터 다시)
+        SettingsSection(title = "7일 가이드") {
+            val completed = guideCompletedDay ?: 0
+            Text(
+                text = if (completed >= GuideContent.TOTAL_DAYS) "7일을 모두 마쳤어요."
+                else "${GuideContent.TOTAL_DAYS}일 중 ${completed}일을 마쳤어요.",
+                color = Color.Gray,
+                fontSize = 13.sp,
+                lineHeight = 18.sp,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+            )
+            SettingsNavigationRow(label = "처음부터 다시 하기", onClick = { showGuideResetDialog = true })
+        }
+
+        // 3. 도움말 (명상 화면 우측 상단 도움말과 같은 온보딩 화면으로 이동)
         SettingsSection(title = "도움말") {
             SettingsNavigationRow(label = "사용법 다시 보기", onClick = onHelpClick)
         }
 
-        // 3. 앱 정보
+        // 4. 앱 정보
         SettingsSection(title = "앱 정보") {
             Row(
                 modifier = Modifier
@@ -128,6 +149,27 @@ fun SettingsScreen(
         }
 
         Spacer(modifier = Modifier.height(16.dp))
+    }
+
+    if (showGuideResetDialog) {
+        AlertDialog(
+            onDismissRequest = { showGuideResetDialog = false },
+            title = { Text("7일 가이드를 처음부터 할까요?") },
+            text = { Text("진행 상황만 Day 1로 돌아가요. 지금까지의 명상 기록은 그대로 남아요.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    settingsViewModel.resetGuide()
+                    showGuideResetDialog = false
+                }) {
+                    Text("처음부터", color = AccentColor)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showGuideResetDialog = false }) {
+                    Text("취소", color = Color.Gray)
+                }
+            }
+        )
     }
 }
 

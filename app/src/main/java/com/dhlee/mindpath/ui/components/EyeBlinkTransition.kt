@@ -30,6 +30,8 @@ import kotlinx.coroutines.delay
 @Composable
 fun EyeBlinkTransition(
     onComplete: () -> Unit,  // onMidpoint와 통합하여 하나만 사용합니다.
+    // 눈이 감기는 시간. 다이얼 시작은 800ms, 7일 가이드는 천천히(1700ms) 감겨 "들어가는" 느낌을 줌
+    closeDurationMillis: Int = 800,
 ) {
     val progress = remember { Animatable(0f) }
     var showText by remember { mutableStateOf(false) }
@@ -49,7 +51,7 @@ fun EyeBlinkTransition(
             // 1. 눈을 부드럽게 감기 (이 애니메이션은 유지)
             progress.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(durationMillis = 800, easing = FastOutSlowInEasing)
+                animationSpec = tween(durationMillis = closeDurationMillis, easing = FastOutSlowInEasing)
             )
 
             // 2. 완전히 감긴 상태에서 텍스트 표시

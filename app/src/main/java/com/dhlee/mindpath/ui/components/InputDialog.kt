@@ -1,5 +1,6 @@
 package com.dhlee.mindpath.ui.components
 
+import com.dhlee.mindpath.data.GuideContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -25,6 +26,7 @@ fun FinishMeditationDialog(
     onFeelingChange: (String) -> Unit,
     onFinish: () -> Unit,
     onContinue: () -> Unit,
+    prompt: String = GuideContent.DEFAULT_REFLECTION_PROMPT, // 7일 가이드는 그날의 질문으로 바뀜
 ) {
     AlertDialog(
         onDismissRequest = onContinue, // 다이얼로그 위에서 한 번 더 뒤로가기 = 계속하기
@@ -35,6 +37,7 @@ fun FinishMeditationDialog(
                 feeling = feeling,
                 onFeelingChange = onFeelingChange,
                 enabled = true,
+                prompt = prompt,
             )
         },
         confirmButton = {
@@ -60,6 +63,7 @@ fun FeelingInputDialog(
     onDismiss: () -> Unit,
     enabled: Boolean,
     initialFeeling: String = "", // 마치기 창에서 쓰던 중에 타이머가 끝난 경우, 쓰던 내용을 이어받기 위함
+    prompt: String = GuideContent.DEFAULT_REFLECTION_PROMPT, // 7일 가이드는 그날의 질문으로 바뀜
 ) {
     var feeling by remember { mutableStateOf(initialFeeling) }
 
@@ -72,6 +76,7 @@ fun FeelingInputDialog(
                 feeling = feeling,
                 onFeelingChange = { feeling = it },
                 enabled = enabled,
+                prompt = prompt,
             )
         },
         confirmButton = { FeelingInputConfirmButton(onConfirm = { onConfirm(feeling) }) },
@@ -127,9 +132,10 @@ private fun FeelingInputContent(
     enabled: Boolean,
     modifier: Modifier = Modifier,
     minLines: Int = 5,
+    prompt: String = GuideContent.DEFAULT_REFLECTION_PROMPT,
 ) {
     Column(modifier = modifier) {
-        Text("지금의 느낌이나 감정을 짧게 남겨보세요.", color = TextSecondaryColor)
+        Text(prompt, color = TextSecondaryColor)
         Spacer(modifier = Modifier.height(16.dp))
         TextField(
             enabled = enabled,

@@ -60,4 +60,28 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             repository.resetOnboarding()
         }
     }
+
+    // 6. 7일 가이드에서 마친 마지막 날. 온보딩과 같은 이유로 null(아직 못 읽음)로 시작해
+    //    첫 프레임에 카드가 "Day 1"로 깜빡 보이는 문제를 막음
+    val guideCompletedDay: StateFlow<Int?> = repository.guideCompletedDayFlow
+        .map { it as Int? }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = null
+        )
+
+    // 7. 가이드 하루를 끝까지 마쳤을 때 (마치는 즉시 다음 날이 열림)
+    fun completeGuideDay(day: Int) {
+        viewModelScope.launch {
+            repository.completeGuideDay(day)
+        }
+    }
+
+    // 8. 가이드를 처음부터 다시
+    fun resetGuide() {
+        viewModelScope.launch {
+            repository.resetGuide()
+        }
+    }
 }
