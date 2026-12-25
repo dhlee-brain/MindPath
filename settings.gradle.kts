@@ -21,4 +21,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "MindPath"
 include(":app")
+include(":wear")
  

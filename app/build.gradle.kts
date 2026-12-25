@@ -79,4 +79,6 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
     implementation(libs.androidx.room.runtime)
+    // 워치 앱에서 보낸 세션 받기 (Wearable Data Layer)
+    implementation(libs.play.services.wearable)
 }

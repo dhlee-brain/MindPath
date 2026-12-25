@@ -13,6 +13,9 @@ lifecycleViewModelCompose = "2.9.3"
 ksp = "2.0.21-1.0.28"
 room = "2.8.4"
 navigationCompose = "2.9.7"
+# 워치: 1.7부터 한 손 제스처(더블 핀치) API가 있지만 AGP 9.1+ / compileSdk 37이 필요해서 지금은 1.6
+wearCompose = "1.6.2"
+playServicesWearable = "19.0.0"
 
 [libraries]
 androidx-compose-material-icons-extended = { group = "androidx.compose.material", name = "material-icons-extended" }
@@ -37,6 +40,9 @@ androidx-room-compiler = { group = "androidx.room", name = "room-compiler", vers
 androidx-room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "room" }
 androidx-room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "room" }
 androidx-navigation-compose = { group = "androidx.navigation", name = "navigation-compose", version.ref = "navigationCompose" }
+androidx-wear-compose-material3 = { group = "androidx.wear.compose", name = "compose-material3", version.ref = "wearCompose" }
+androidx-wear-compose-foundation = { group = "androidx.wear.compose", name = "compose-foundation", version.ref = "wearCompose" }
+play-services-wearable = { group = "com.google.android.gms", name = "play-services-wearable", version.ref = "playServicesWearable" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
